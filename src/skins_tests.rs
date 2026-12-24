@@ -2,8 +2,11 @@
 //! an FBX skin on the armature, and back, unchanged and edited.
 
 use super::{
-    AssetKey, Assets, Tree, fbx_to_tree, generic, mesh, mesh_file,
+    AssetKey, Assets, Tree, fbx_to_tree, generic,
+    math::Frame,
+    mesh, mesh_file,
     parts_tests::as_read,
+    skins,
     tree::read_tree,
     tree_tests::{bundled, differences, instance_named, name_of, section},
     tree_to_fbx,
@@ -1499,4 +1502,47 @@ fn a_skinned_body_of_animation_constraints_comes_back_through_blender_edited_or_
     )
     .unwrap();
     assert_constraints_like_motors(&bare, bare_model, &assets, &expected, tree);
+}
+
+/// A bone made in Blender has no cull distance stored: it gets how far the
+/// farthest vertex it moves is, as in Roblox's files. Studio crashes on a
+/// bone that moves vertices at a distance of 0.
+#[test]
+fn a_new_bone_s_cull_distance_is_its_farthest_vertex() {
+    let corner = |position: [f64; 3]| mesh::Corner {
+        position,
+        normal: None,
+        uv: [0.0; 2],
+        colour: [1.0; 4],
+    };
+    let triangles = [[[0.0, 0.0, 0.0], [3.0, 0.0, 0.0], [0.0, 4.0, 0.0]].map(corner)];
+    let cluster = |name: &str, position: [f64; 3], weights: &[(usize, f64)]| skins::ClusterIn {
+        name: name.to_owned(),
+        ancestors: Vec::new(),
+        link: Frame {
+            position,
+            ..Frame::IDENTITY
+        },
+        turn: 0.0,
+        weights: weights.to_vec(),
+    };
+    let read = skins::read(&skins::ReadSkin {
+        name: "Wing",
+        triangles: &triangles,
+        points: &[[0, 1, 2]],
+        frame: Frame::IDENTITY,
+        clusters: &[
+            cluster("A", [0.0; 3], &[(0, 1.0), (1, 0.5)]),
+            cluster("B", [0.0, 0.0, 3.0], &[(1, 0.5), (2, 1.0)]),
+        ],
+        stored: None,
+        stored_hash: None,
+        scale: 4.0,
+    });
+    let bones = mesh_file::read(&read.bytes).unwrap().skin.unwrap().bones;
+    let distances: Vec<_> = bones
+        .iter()
+        .map(|bone| (bone.name.as_str(), bone.cull_distance))
+        .collect();
+    assert_eq!(distances, [("A", 3.0), ("B", 5.0)]);
 }
