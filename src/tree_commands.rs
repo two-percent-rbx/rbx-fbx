@@ -296,13 +296,18 @@ pub struct Import<'a> {
     pub files: Option<&'a Path>,
 }
 
-/// A file named beside the FBX, kept to a plain path under its folder.
+/// A file named beside the FBX, kept to a plain path under its folder. A
+/// Windows path out of it is refused on every system, as the FBX may have been
+/// written on another.
 fn beside_path(folder: &Path, name: &str) -> Option<PathBuf> {
+    let has_drive = matches!(name.as_bytes(), [drive, b':', ..] if drive.is_ascii_alphabetic());
+    let is_windows_path_out =
+        has_drive || name.starts_with('\\') || name.split(['/', '\\']).any(|step| step == "..");
     let relative = Path::new(name);
-    relative
+    let is_plain = relative
         .components()
-        .all(|component| matches!(component, Component::Normal(_)))
-        .then(|| folder.join(relative))
+        .all(|component| matches!(component, Component::Normal(_)));
+    (is_plain && !is_windows_path_out).then(|| folder.join(relative))
 }
 
 /// The `files.json` of a tree: each file's instance path, property, the FBX
@@ -690,6 +695,8 @@ mod tests {
         assert_eq!(beside_path(folder, "../secret.png"), None);
         assert_eq!(beside_path(folder, "/etc/passwd"), None);
         assert_eq!(beside_path(folder, "C:\\Users\\x.png"), None);
+        assert_eq!(beside_path(folder, "\\\\server\\x.png"), None);
+        assert_eq!(beside_path(folder, "tree.fbm\\..\\..\\x.png"), None);
     }
 
     /// A PNG of one pixel of `red`.

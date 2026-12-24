@@ -626,7 +626,9 @@ rules above, or other than them:
   still with a cluster, and a record that binds at its cluster still there within float32 noise (a record whose cluster
   binds at a joint's bone, which the joint moving doesn't change, is always as stored). Otherwise it is a new 4.00 file
   of the clusters, its vertices in the part's space at its `Size` and its bones the stored ones that still have a cluster, then each other bone whose cluster moves a
-  point, each record as above, a new bone's cull distance 0. A weight is written out of 255, the four largest scaled to
+  point, each record as above, a bone's cull distance, where
+  none is stored, how far the farthest vertex it moves is, as in Roblox's files (Studio crashes on a bone that moves
+  vertices at a distance of 0). A weight is written out of 255, the four largest scaled to
   add to 255 and the remainder going to the largest remainders; a point no cluster moves goes wholly to the part's own
   bone (the one named after it, else the first) with a warning. A new skinned file sets `HasSkinnedMesh`, and any other
   new file clears it.

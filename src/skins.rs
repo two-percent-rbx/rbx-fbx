@@ -104,7 +104,7 @@ pub fn weights_hash(points: &[Vec<(String, u8)>]) -> String {
 pub fn matrix(frame: &Frame) -> Vec<f64> {
     let mut values = Vec::with_capacity(16);
     for column in 0..3 {
-        values.extend((0..3).map(|row| frame.rotation[row][column]));
+        values.extend(frame.rotation.iter().map(|row| row[column]));
         values.push(0.0);
     }
     values.extend_from_slice(&frame.position);
@@ -355,6 +355,30 @@ pub fn stored_frame(record: &[f32; 12]) -> Frame {
     )
 }
 
+/// Gives each bone that has no cull distance the one Roblox's own files have:
+/// how far from it the farthest vertex it moves is, 0 where it moves none.
+/// Studio crashes on a file whose bones move vertices at a distance of 0.
+fn fill_cull_distances(
+    bones: &mut [super::mesh_file::Bone],
+    triangles: &[[mesh::Corner; 3]],
+    envelopes: &[[mesh::Envelope; 3]],
+) {
+    let is_empty: Vec<bool> = bones.iter().map(|bone| bone.cull_distance == 0.0).collect();
+    let corners = triangles.iter().flatten();
+    for (corner, envelope) in corners.zip(envelopes.iter().flatten()) {
+        for &(at, weight) in envelope {
+            let at = usize::from(at);
+            if weight > 0 && is_empty[at] {
+                let bone = &mut bones[at];
+                let place = [9, 10, 11].map(|value| f64::from(bone.cframe[value]));
+                let offset = math::sub(&corner.position, &place);
+                let distance = offset.iter().map(|value| value * value).sum::<f64>().sqrt();
+                bone.cull_distance = bone.cull_distance.max(distance as f32);
+            }
+        }
+    }
+}
+
 /// The skinned mesh file of a part's mesh and its clusters: a bone for each
 /// bone `roblox_skin` names that still has a cluster, then each other bone
 /// whose cluster moves a point; each record the stored one where it holds,
@@ -406,7 +430,7 @@ pub fn read(skin: &ReadSkin) -> ReadOut {
     let mut is_unchanged =
         is_weights_unchanged && skin.stored.is_some_and(|stored| stored.len() == list.len());
     let mut kept_in_noise = Vec::new();
-    let bones: Vec<super::mesh_file::Bone> = list
+    let mut bones: Vec<super::mesh_file::Bone> = list
         .iter()
         .map(|(name, stored)| {
             let cluster = skin
@@ -499,6 +523,7 @@ pub fn read(skin: &ReadSkin) -> ReadOut {
         .iter()
         .map(|points| points.map(|point| envelopes_by_point[point]))
         .collect();
+    fill_cull_distances(&mut bones, skin.triangles, &envelopes);
     ReadOut {
         bytes: mesh::write_skinned(skin.triangles, &envelopes, &bones),
         is_unchanged,
