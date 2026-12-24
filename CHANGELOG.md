@@ -344,6 +344,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - A skinned mesh's new bones have a cull distance, how far the farthest vertex
   each moves is, in place of 0, on which Studio crashed.
+- A file an FBX names beside it by a Windows path out of its folder is refused
+  on Linux and macOS too, where the path was taken for a plain file name.
 - A take Blender's default export thinned comes back as its stored sequence
   from a second trip too, and far from the origin: the reader allows the
   straight line a first thinning leaves, which a second trip keys, the Euler
