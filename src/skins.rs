@@ -104,7 +104,7 @@ pub fn weights_hash(points: &[Vec<(String, u8)>]) -> String {
 pub fn matrix(frame: &Frame) -> Vec<f64> {
     let mut values = Vec::with_capacity(16);
     for column in 0..3 {
-        values.extend((0..3).map(|row| frame.rotation[row][column]));
+        values.extend(frame.rotation.iter().map(|row| row[column]));
         values.push(0.0);
     }
     values.extend_from_slice(&frame.position);

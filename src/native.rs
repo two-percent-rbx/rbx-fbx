@@ -1885,7 +1885,7 @@ pub fn read(scene: &ReadScene, dom: &mut WeakDom, database: &ReflectionDatabase)
             .with_property("C1", Variant::CFrame(to_model::cframe(&Frame::IDENTITY)));
         dom.insert(part_referent, builder);
     }
-    for weld in 0..hierarchy.kinds.len() {
+    for (weld, under) in hierarchy.parents.iter().enumerate() {
         if used.contains(&weld)
             || !weld_class(weld)
             || !scene.referents.contains_key(&weld)
@@ -1896,7 +1896,7 @@ pub fn read(scene: &ReadScene, dom: &mut WeakDom, database: &ReflectionDatabase)
         let Some(((part0, part1), _)) = weld_pair(dom, weld) else {
             continue;
         };
-        if let Some(under) = hierarchy.parents[weld]
+        if let Some(under) = *under
             && (under == part0 || under == part1)
             && scene.meshes.contains_key(&under)
             && !has_native_weld.contains(&under)
